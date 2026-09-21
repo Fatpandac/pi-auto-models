@@ -160,6 +160,20 @@ test('/usage renders each provider account once', () => {
   assert.match(source, /lines\.push\(`── Account \(\$\{provider\}\) ──`\)/);
 });
 
+test('/usage selects the usage API by provider, not primary/fallback slot', () => {
+  const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
+  const usageCommand = source.match(/pi\.registerCommand\("usage"[\s\S]*?\/\/ ── \/auto-model/)?.[0] ?? '';
+
+  assert.match(usageCommand, /provider === DEFAULT_PRIMARY_PROVIDER[\s\S]*fetchClaudeUsage/);
+  assert.match(usageCommand, /provider === DEFAULT_FALLBACK_PROVIDER[\s\S]*fetchCodexUsage/);
+});
+
+test('Codex usage uses the working wham endpoint', () => {
+  const source = readFileSync(new URL('./quota-data.ts', import.meta.url), 'utf8');
+
+  assert.match(source, /chatgpt\.com\/backend-api\/wham\/usage/);
+});
+
 test('/usage renders whatever Codex windows exist even without a 5h window', () => {
   const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
   assert.match(source, /codexWindows/);
@@ -180,4 +194,10 @@ test('Codex usage shows no 5h activity and labels long-reset window as weekly', 
   assert.equal(lines?.[0], '  📈 5h: no recent activity');
   assert.match(lines?.[1] ?? '', /^  📈 Weekly \[███░{17}\]  13% \(pro\) · resets /);
   assert.equal(lines?.length, 2);
+});
+
+test('Codex usage accepts null additional limits from the live API', async () => {
+  const format = await import('./format.ts');
+
+  assert.doesNotThrow(() => format.formatCodexUsageLines([], 'pro', null));
 });

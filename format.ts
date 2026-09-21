@@ -171,7 +171,7 @@ export interface CodexExtraLimitLike {
 export function formatCodexUsageLines(
   windows: CodexWindowLike[],
   planType?: string,
-  extras: CodexExtraLimitLike[] = [],
+  extras: CodexExtraLimitLike[] | null = [],
 ): string[] {
   const labeled = windows.map((w) => ({ w, label: formatCodexWindowLabel(w) }));
   const rows: QuotaRow[] = labeled.map(({ w, label }, i) => ({
@@ -180,7 +180,7 @@ export function formatCodexUsageLines(
     note: i === 0 && planType ? planType : undefined,
     reset: w.reset_at,
   }));
-  for (const extra of extras) {
+  for (const extra of extras ?? []) {
     // "GPT-5.3-Codex-Spark" → "Spark"
     const name = (extra.limit_name || extra.metered_feature || "extra").split("-").pop()!;
     const extraWindows = [extra.rate_limit?.primary_window, extra.rate_limit?.secondary_window].filter(

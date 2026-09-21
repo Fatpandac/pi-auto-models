@@ -51,7 +51,7 @@ export interface CodexUsage {
     primary_window?: CodexWindow;
     secondary_window?: CodexWindow;
   };
-  additional_rate_limits?: CodexAdditionalRateLimit[];
+  additional_rate_limits?: CodexAdditionalRateLimit[] | null;
 }
 
 /** One entry of the Anthropic OAuth usage `limits` array (session / weekly_all / weekly_scoped e.g. Fable). */
@@ -190,7 +190,7 @@ function extractCodexAccountId(token: string): string | undefined {
 
 export async function fetchCodexUsage(entry: AuthEntry): Promise<CodexUsage | null> {
   const accountId = entry.accountId ?? extractCodexAccountId(entry.access);
-  const res = await fetch("https://chatgpt.com/backend-api/codex/usage", {
+  const res = await fetch("https://chatgpt.com/backend-api/wham/usage", {
     headers: {
       authorization: `Bearer ${entry.access}`,
       ...(accountId ? { "chatgpt-account-id": accountId } : {}),

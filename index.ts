@@ -269,14 +269,14 @@ export default function (pi: ExtensionAPI) {
         let codexUsage: CodexUsage | null = null;
         let codexUsageError: string | undefined;
         let claudeUsage: ClaudeUsage | null = null;
-        if (provider === CLAUDE_PROVIDER && entry && Date.now() <= entry.expires) {
+        if (provider === DEFAULT_PRIMARY_PROVIDER && entry && Date.now() <= entry.expires) {
           try {
             claudeUsage = await fetchClaudeUsage(entry);
           } catch {
             // fall back to passively captured headers below
           }
         }
-        if (provider === FALLBACK_PROVIDER && entry && Date.now() <= entry.expires) {
+        if (provider === DEFAULT_FALLBACK_PROVIDER && entry && Date.now() <= entry.expires) {
           try {
             codexUsage = await fetchCodexUsage(entry);
           } catch (error) {
@@ -307,7 +307,7 @@ export default function (pi: ExtensionAPI) {
           lines.push("  📊 ✅ Quota available");
         } else if (left > 0) {
           lines.push(`  📊 ❌ Rate-limited, recovers in ${formatTimeLeft(left)}`);
-        } else if (stale || (provider === CLAUDE_PROVIDER && !rl)) {
+        } else if (stale || (provider === DEFAULT_PRIMARY_PROVIDER && !rl)) {
           lines.push("  📊 Quota unknown");
         } else {
           lines.push("  📊 ✅ Quota available");
