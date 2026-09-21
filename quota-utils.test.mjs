@@ -2,8 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as quotaUtils from './quota-utils.ts';
+import { hasExplicitModelFlag } from './startup-utils.ts';
 
 const { getPassiveRateLimitCooldownMs, isProviderRateLimitError, isRateLimitInfoStale, parseCooldownMs } = quotaUtils;
+
+test('detects an explicitly selected startup model', () => {
+  assert.equal(hasExplicitModelFlag(['--model', 'anthropic/claude-sonnet-4-6']), true);
+  assert.equal(hasExplicitModelFlag(['--model=openai-codex/gpt-5.5']), true);
+});
+
+test('ignores model-like prompt text after the option separator', () => {
+  assert.equal(hasExplicitModelFlag(['--', '--model', 'is mentioned in this prompt']), false);
+});
+
+test('an explicit startup model disables automatic session-start switching', () => {
+  const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
+  const sessionStart = source.match(/pi\.on\("session_start"[\s\S]*?pi\.on\("agent_end"/)?.[0] ?? '';
+
+  assert.match(source, /autoSwitchEnabled = !hasExplicitModelFlag\(process\.argv\.slice\(2\)\)/);
+  assert.match(sessionStart, /if \(!autoSwitchEnabled\) \{[\s\S]*refreshQuotaStatus\(ctx, true\)[\s\S]*return;/);
+});
 
 test('avoids Claude when passive 5h utilization is effectively exhausted', () => {
   const now = 1_700_000_000_000;

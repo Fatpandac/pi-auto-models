@@ -4,7 +4,7 @@ A [pi](https://pi.dev) extension that automatically switches between a **primary
 
 ## Features
 
-- **Auto-switch on quota** — on each session start it uses the primary model if quota is available, otherwise the fallback.
+- **Auto-switch on quota** — on each session start it uses the primary model if quota is available, otherwise the fallback. Passing `--model` keeps the explicitly selected model and disables automatic switching for that run.
 - **429/529 recovery** — detects rate-limit responses, caches the cooldown, and switches to the fallback mid-session.
 - **Passive quota tracking** — reads rate-limit headers from provider responses (no extra requests for Claude); Codex quota is fetched live.
 - **Subscription usage in the status bar** — footer follows the active model's provider and shows its 5h usage when available (`5h 42%`), otherwise its weekly usage (`Weekly 42%`). API-key accounts show `∞ (API key)`.

@@ -56,6 +56,7 @@ import {
   formatClaudeUsageLines,
   formatPassiveRateLimitLines,
 } from "./format.ts";
+import { hasExplicitModelFlag } from "./startup-utils.ts";
 
 // ── Model helpers ──
 
@@ -107,6 +108,7 @@ async function fetchStatusQuota(provider: string): Promise<StatusQuota | undefin
 // ── Extension ──
 
 export default function (pi: ExtensionAPI) {
+  const autoSwitchEnabled = !hasExplicitModelFlag(process.argv.slice(2));
   const cfg = readConfig();
   let CLAUDE_PROVIDER = cfg.primary?.provider ?? DEFAULT_PRIMARY_PROVIDER;
   let CLAUDE_MODEL = cfg.primary?.model ?? DEFAULT_PRIMARY_MODEL;
@@ -155,6 +157,10 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async (_event, ctx) => {
     ctx.ui.setWorkingVisible(true);
+    if (!autoSwitchEnabled) {
+      void refreshQuotaStatus(ctx, true).catch(() => {});
+      return;
+    }
     let claudeCooldownMs = Math.max(
       getProviderRateLimitLeft(CLAUDE_PROVIDER),
       getPassiveRateLimitCooldownMs(rateLimits.get(CLAUDE_PROVIDER)),
