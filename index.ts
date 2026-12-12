@@ -400,6 +400,15 @@ export default function (pi: ExtensionAPI) {
       });
       if (!slot) return;
 
+      const currentModel = slot === "primary"
+        ? `${CLAUDE_PROVIDER}/${CLAUDE_MODEL}`
+        : `${FALLBACK_PROVIDER}/${FALLBACK_MODEL}`;
+      const currentThinking = slot === "primary" ? CLAUDE_THINKING : FALLBACK_THINKING;
+      const currentModelIndex = modelItems.findIndex((item) => item.value === currentModel);
+      if (currentModelIndex > 0) {
+        modelItems.unshift(...modelItems.splice(currentModelIndex, 1));
+      }
+
       // Pick model (fzf fuzzy search)
       const model = await ctx.ui.custom<string | null>((tui, theme, _kb, done) => {
         let filter = "";
@@ -494,6 +503,7 @@ export default function (pi: ExtensionAPI) {
           scrollInfo: (t) => theme.fg("dim", t),
           noMatch: (t) => theme.fg("warning", t),
         });
+        list.setSelectedIndex(THINKING_LEVELS.indexOf(currentThinking));
         list.onSelect = (item) => done(item.value);
         list.onCancel = () => done(null);
         container.addChild(list);
