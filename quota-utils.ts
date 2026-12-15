@@ -78,7 +78,8 @@ export function codexStatusQuota(
 
 export function isProviderRateLimitError(message: string | undefined): boolean {
   if (!message) return false;
-  return /\b429\b|rate_limit_error|rate limit/i.test(message);
+  // Codex reports quota exhaustion as "usage limit" without a 429 in the message.
+  return /\b429\b|rate_limit_error|rate limit|usage limit/i.test(message);
 }
 
 export function parseCooldownMs(

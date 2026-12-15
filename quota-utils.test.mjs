@@ -66,6 +66,8 @@ test('falls back when 429 reset header is already stale', () => {
 
 test('detects provider rate limit errors without response headers', () => {
   assert.equal(isProviderRateLimitError('429 {"error":{"type":"rate_limit_error"}}'), true);
+  assert.equal(isProviderRateLimitError('Codex error: The usage limit has been reached'), true);
+  assert.equal(isProviderRateLimitError('You have hit your ChatGPT usage limit (plus plan). Try again in ~42 min.'), true);
   assert.equal(isProviderRateLimitError('Retry failed after 2 attempts: Retry cancelled'), false);
 });
 
