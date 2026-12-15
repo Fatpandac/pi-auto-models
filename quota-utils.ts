@@ -39,6 +39,20 @@ export function isClaudeUsageAvailable(usage: { limits?: { percent?: number }[] 
   return usage.limits.every((limit) => (limit.percent ?? 0) < 100);
 }
 
+/** ms until Codex quota recovers: 0 = available, undefined = unknown. */
+export function codexCooldownMs(
+  usage: { rate_limit?: { limit_reached?: boolean; primary_window?: { used_percent: number; reset_at: number }; secondary_window?: { used_percent: number; reset_at: number } } } | null,
+  now = Date.now(),
+): number | undefined {
+  const rl = usage?.rate_limit;
+  if (!rl) return undefined;
+  if (!rl.limit_reached) return 0;
+  const windows = [rl.primary_window, rl.secondary_window].filter((w): w is NonNullable<typeof w> => !!w);
+  const exhausted = windows.filter((w) => w.used_percent >= 100);
+  const resetAt = Math.max(0, ...(exhausted.length ? exhausted : windows).map((w) => w.reset_at * 1000));
+  return resetAt > now ? resetAt - now : DEFAULT_COOLDOWN_MS;
+}
+
 export interface StatusQuota {
   label: "5h" | "Weekly";
   percent: number;

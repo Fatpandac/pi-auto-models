@@ -177,6 +177,9 @@ export function writeRateLimits(rateLimits: Map<string, RateLimitInfo>): void {
   } catch {}
 }
 
+// Bounds session-start latency; on timeout callers fall back to cached state.
+const USAGE_FETCH_TIMEOUT_MS = 5_000;
+
 // ── Codex usage ──
 
 function extractCodexAccountId(token: string): string | undefined {
@@ -197,6 +200,7 @@ export async function fetchCodexUsage(entry: AuthEntry): Promise<CodexUsage | nu
       originator: "pi",
       accept: "application/json",
     },
+    signal: AbortSignal.timeout(USAGE_FETCH_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Codex usage HTTP ${res.status}`);
   return (await res.json()) as CodexUsage;
@@ -209,6 +213,7 @@ export async function fetchClaudeUsage(entry: AuthEntry): Promise<ClaudeUsage | 
       "anthropic-beta": "oauth-2025-04-20",
       accept: "application/json",
     },
+    signal: AbortSignal.timeout(USAGE_FETCH_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Claude usage HTTP ${res.status}`);
   return (await res.json()) as ClaudeUsage;

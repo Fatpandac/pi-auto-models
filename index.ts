@@ -16,6 +16,7 @@ import { DynamicBorder } from "@earendil-works/pi-coding-agent";
 import { Container, Text, SelectList, type SelectItem, matchesKey, Key } from "@earendil-works/pi-tui";
 import {
   claudeStatusQuota,
+  codexCooldownMs,
   codexStatusQuota,
   getPassiveRateLimitCooldownMs,
   isClaudeUsageAvailable,
@@ -105,6 +106,23 @@ async function fetchStatusQuota(provider: string): Promise<StatusQuota | undefin
   return undefined;
 }
 
+/** Live cooldown for a subscription provider: 0 = available, undefined = unknown. */
+async function fetchLiveCooldownMs(provider: string): Promise<number | undefined> {
+  const entry = readAuth()[provider];
+  if (!entry || Date.now() > entry.expires) return undefined;
+  try {
+    if (provider === DEFAULT_PRIMARY_PROVIDER) {
+      const available = isClaudeUsageAvailable(await fetchClaudeUsage(entry));
+      if (available === undefined) return undefined;
+      return available ? 0 : getProviderRateLimitLeft(provider) || parseCooldownMs(undefined);
+    }
+    if (provider === DEFAULT_FALLBACK_PROVIDER) return codexCooldownMs(await fetchCodexUsage(entry));
+  } catch {
+    // Live endpoint unavailable → keep cached state.
+  }
+  return undefined;
+}
+
 // ── Extension ──
 
 export default function (pi: ExtensionAPI) {
@@ -165,20 +183,15 @@ export default function (pi: ExtensionAPI) {
       getProviderRateLimitLeft(CLAUDE_PROVIDER),
       getPassiveRateLimitCooldownMs(rateLimits.get(CLAUDE_PROVIDER)),
     );
-    if (claudeCooldownMs > 0 && CLAUDE_PROVIDER === DEFAULT_PRIMARY_PROVIDER) {
-      const entry = readAuth()[CLAUDE_PROVIDER];
-      if (entry && Date.now() <= entry.expires) {
-        try {
-          if (isClaudeUsageAvailable(await fetchClaudeUsage(entry))) {
-            clearProviderRateLimit(CLAUDE_PROVIDER);
-            rateLimits.delete(CLAUDE_PROVIDER);
-            writeRateLimits(rateLimits);
-            claudeCooldownMs = 0;
-          }
-        } catch {
-          // Keep the cached cooldown when live usage is unavailable.
-        }
-      }
+    // Always ask the live endpoint: the limit may have been hit outside this pi (or never cached).
+    const liveCooldownMs = await fetchLiveCooldownMs(CLAUDE_PROVIDER);
+    if (liveCooldownMs === 0) {
+      clearProviderRateLimit(CLAUDE_PROVIDER);
+      rateLimits.delete(CLAUDE_PROVIDER);
+      writeRateLimits(rateLimits);
+      claudeCooldownMs = 0;
+    } else if (liveCooldownMs !== undefined) {
+      claudeCooldownMs = Math.max(claudeCooldownMs, liveCooldownMs);
     }
     if (claudeCooldownMs > 0) {
       setProviderRateLimit(CLAUDE_PROVIDER, Date.now() + claudeCooldownMs);
@@ -186,7 +199,7 @@ export default function (pi: ExtensionAPI) {
       if (ok) {
         usingClaude = false;
         ctx.ui.setStatus("auto-model", ctx.ui.theme.fg("warning", `⚡ ${FALLBACK_MODEL}`));
-        ctx.ui.notify(`Claude rate-limited, using ${FALLBACK_MODEL}`, "info");
+        ctx.ui.notify(`${CLAUDE_MODEL} rate-limited, using ${FALLBACK_MODEL}`, "info");
       }
     } else {
       const ok = await setModelTo(pi, ctx, CLAUDE_PROVIDER, CLAUDE_MODEL, CLAUDE_THINKING);

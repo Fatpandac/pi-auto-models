@@ -102,14 +102,26 @@ test('session start unhides the built-in working loader after reload', () => {
   assert.match(source, /pi\.on\("session_start", async \(_event, ctx\) => \{\n\s+ctx\.ui\.setWorkingVisible\(true\);/);
 });
 
-test('session start rechecks live Claude usage before honoring cached rate limits', () => {
+test('session start rechecks live primary usage (Claude or Codex) even without a cached limit', () => {
   const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
   const sessionStart = source.match(/pi\.on\("session_start"[\s\S]*?pi\.on\("message_end"/)?.[0] ?? '';
+  const helper = source.match(/async function fetchLiveCooldownMs[\s\S]*?\n\}/)?.[0] ?? '';
 
   assert.match(sessionStart, /claudeCooldownMs > 0/);
-  assert.match(sessionStart, /fetchClaudeUsage/);
-  assert.match(sessionStart, /isClaudeUsageAvailable/);
+  assert.match(sessionStart, /fetchLiveCooldownMs\(CLAUDE_PROVIDER\)/);
   assert.match(sessionStart, /clearProviderRateLimit/);
+  assert.match(helper, /isClaudeUsageAvailable/);
+  assert.match(helper, /codexCooldownMs\(await fetchCodexUsage/);
+});
+
+test('codexCooldownMs reads live Codex limit state', () => {
+  const now = 1_000_000_000_000;
+  const win = (used, resetIn) => ({ used_percent: used, limit_window_seconds: 18000, reset_after_seconds: resetIn, reset_at: now / 1000 + resetIn });
+  assert.equal(quotaUtils.codexCooldownMs(null, now), undefined);
+  assert.equal(quotaUtils.codexCooldownMs({ rate_limit: { allowed: true, limit_reached: false, primary_window: win(40, 100) } }, now), 0);
+  // exhausted 5h window governs, not the far-off weekly one at 16%
+  assert.equal(quotaUtils.codexCooldownMs({ rate_limit: { allowed: false, limit_reached: true, primary_window: win(100, 3095), secondary_window: win(16, 589895) } }, now), 3095_000);
+  assert.equal(quotaUtils.codexCooldownMs({ rate_limit: { allowed: false, limit_reached: true } }, now), 5 * 3600_000);
 });
 
 test('formatWindowLabel labels windows by real duration, not position', async () => {
@@ -220,4 +232,12 @@ test('Codex usage accepts null additional limits from the live API', async () =>
   const format = await import('./format.ts');
 
   assert.doesNotThrow(() => format.formatCodexUsageLines([], 'pro', null));
+});
+
+test('live usage fetches time out so session start cannot hang', () => {
+  const source = readFileSync(new URL('./quota-data.ts', import.meta.url), 'utf8');
+  for (const fn of ['fetchCodexUsage', 'fetchClaudeUsage']) {
+    const body = source.match(new RegExp(`export async function ${fn}[\\s\\S]*?\\n\\}`))?.[0] ?? '';
+    assert.match(body, /signal: AbortSignal\.timeout\(USAGE_FETCH_TIMEOUT_MS\)/, fn);
+  }
 });
